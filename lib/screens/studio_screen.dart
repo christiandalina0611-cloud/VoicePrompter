@@ -54,6 +54,8 @@ class _StudioScreenState extends State<StudioScreen>
   bool _isManualScrolling = false;
   bool _showAppearanceControls = false;
   bool _isUserDragging = false;
+  bool _isScreenCaptured = false;
+  bool _bannerDismissedForCurrentCapture = false;
 
   int? _countdownSeconds;
   Timer? _countdownTimer;
@@ -75,7 +77,8 @@ class _StudioScreenState extends State<StudioScreen>
       ..onWords = _handleRecognizedWords
       ..onSessionRestarted = _handleSpeechSessionRestarted
       ..onListeningChanged = _handleListeningChanged
-      ..onAudioContention = _handleAudioContention;
+      ..onAudioContention = _handleAudioContention
+      ..onScreenCaptureChanged = _handleScreenCaptureChanged;
 
     _manualScrollTicker = createTicker(_onManualScrollTick);
 
@@ -127,6 +130,15 @@ class _StudioScreenState extends State<StudioScreen>
     if (!mounted) {
       return;
     }
+    final captured = await AudioSessionService.isScreenCaptured();
+    if (mounted) {
+      setState(() {
+        _isScreenCaptured = captured;
+        if (!captured) {
+          _bannerDismissedForCurrentCapture = false;
+        }
+      });
+    }
     if (_permissions?.canRecordVideo == true && _cameraController == null) {
       await _initCamera();
     }
@@ -147,8 +159,14 @@ class _StudioScreenState extends State<StudioScreen>
       return;
     }
 
+    final captured = await AudioSessionService.isScreenCaptured();
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
       _permissions = perms;
+      _isScreenCaptured = captured;
     });
 
     if (!perms.canRecordVideo) {
@@ -311,19 +329,39 @@ class _StudioScreenState extends State<StudioScreen>
     if (updatedIndex != previousIndex || snippet != _lastRecognizedSnippet) {
       setState(() {
         _lastRecognizedSnippet = snippet;
-        if (_contentionBanner != null && updatedIndex != previousIndex) {
+        if (updatedIndex != previousIndex) {
           _contentionBanner = null;
+          _bannerDismissedForCurrentCapture = true;
         }
       });
     }
   }
 
-  void _handleAudioContention(String reason) {
+  void _handleAudioContention(String reason, {bool isScreenCaptured = false}) {
     if (!mounted) {
       return;
     }
     setState(() {
       _contentionBanner = reason;
+      if (isScreenCaptured) {
+        _isScreenCaptured = true;
+        _bannerDismissedForCurrentCapture = false;
+      }
+    });
+  }
+
+  void _handleScreenCaptureChanged(bool isCaptured) {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      if (isCaptured && !_isScreenCaptured) {
+        _bannerDismissedForCurrentCapture = false;
+      } else if (!isCaptured) {
+        _bannerDismissedForCurrentCapture = false;
+        _contentionBanner = null;
+      }
+      _isScreenCaptured = isCaptured;
     });
   }
 
@@ -348,9 +386,10 @@ class _StudioScreenState extends State<StudioScreen>
       });
       await _startVoiceTracking();
       if (mounted && !_engine.isComplete) {
-        _overlayKey.currentState?.centerOnWord(
+        _overlayKey.currentState?.scrollToWord(
           _engine.currentIndex,
           animate: true,
+          allowBackward: true,
         );
       }
     } else if (mode == ScrollMode.manualSpeed) {
@@ -453,7 +492,11 @@ class _StudioScreenState extends State<StudioScreen>
     _engine.jumpToWord(tokenIndex);
     setState(() {});
     if (_settings.scrollMode == ScrollMode.voiceFollow) {
-      _overlayKey.currentState?.centerOnWord(_engine.currentIndex, animate: true);
+      _overlayKey.currentState?.scrollToWord(
+        _engine.currentIndex,
+        animate: true,
+        allowBackward: true,
+      );
     }
   }
 
@@ -463,7 +506,13 @@ class _StudioScreenState extends State<StudioScreen>
     setState(() {
       _lastRecognizedSnippet = '';
     });
-    if (_scrollController.hasClients) {
+    if (_settings.scrollMode == ScrollMode.voiceFollow) {
+      _overlayKey.currentState?.scrollToWord(
+        0,
+        animate: true,
+        allowBackward: true,
+      );
+    } else if (_scrollController.hasClients) {
       _scrollController.animateTo(
         0.0,
         duration: const Duration(milliseconds: 280),
@@ -543,7 +592,7 @@ class _StudioScreenState extends State<StudioScreen>
       await AudioSessionService.configureForSimultaneousCapture();
       await controller.startVideoRecording();
 
-      _speechService.setRecordingVideo(true);
+      await _speechService.setRecordingVideo(true);
       _recordingDuration = Duration.zero;
       _recordingTimer?.cancel();
       _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -561,20 +610,20 @@ class _StudioScreenState extends State<StudioScreen>
       }
 
       if (_settings.scrollMode == ScrollMode.voiceFollow) {
-        Future<void>.delayed(const Duration(milliseconds: 300), () async {
+        Future<void>.delayed(const Duration(milliseconds: 350), () async {
           if (!mounted || !_isRecording) {
             return;
           }
           await AudioSessionService.configureForSimultaneousCapture();
           if (_settings.scrollMode == ScrollMode.voiceFollow) {
-            await _startVoiceTracking();
+            await _speechService.ensureActiveAfterRecordingChange();
           }
         });
       } else if (_settings.scrollMode == ScrollMode.manualSpeed) {
         _startManualAutoScroll();
       }
     } catch (e) {
-      _speechService.setRecordingVideo(false);
+      await _speechService.setRecordingVideo(false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not start recording: $e')),
@@ -587,7 +636,7 @@ class _StudioScreenState extends State<StudioScreen>
     final controller = _cameraController;
     _recordingTimer?.cancel();
     _recordingTimer = null;
-    _speechService.setRecordingVideo(false);
+    await _speechService.setRecordingVideo(false);
     _stopManualAutoScroll();
 
     if (controller == null || !controller.value.isRecordingVideo) {
@@ -775,8 +824,10 @@ class _StudioScreenState extends State<StudioScreen>
                       _isUserDragging = false;
                     },
                   ),
-                  if (_contentionBanner != null &&
-                      _settings.scrollMode == ScrollMode.voiceFollow)
+                  if (_settings.scrollMode == ScrollMode.voiceFollow &&
+                      (_contentionBanner != null ||
+                          (_isScreenCaptured &&
+                              !_bannerDismissedForCurrentCapture)))
                     _buildContentionBanner(),
                   const Spacer(),
                   if (_showAppearanceControls) _buildAppearanceDrawer(),
@@ -966,6 +1017,12 @@ class _StudioScreenState extends State<StudioScreen>
           ),
           const SizedBox(width: 8),
           _GlassIconButton(
+            icon: Icons.info_outline_rounded,
+            tooltip: 'Studio tips & audio notes',
+            onPressed: _showStudioHelpSheet,
+          ),
+          const SizedBox(width: 6),
+          _GlassIconButton(
             icon: Icons.tune_rounded,
             tooltip: 'Text & overlay controls',
             highlighted: _showAppearanceControls,
@@ -980,7 +1037,82 @@ class _StudioScreenState extends State<StudioScreen>
     );
   }
 
+  void _showStudioHelpSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF151923),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Studio & Audio Tips',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                '• Voice: Tracks your spoken words in real time and smoothly advances your script.\n'
+                '• Speed: Scrolls continuously at your chosen WPM.\n'
+                '• Drag: Scroll manually or tap any word to re-anchor.',
+                style: TextStyle(color: Colors.white70, height: 1.45),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF451A03).withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                  ),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: Color(0xFFFBBF24),
+                      size: 18,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Note: System screen recording with the microphone turned on may interfere with live speech recognition on iOS and Android. For best voice tracking while recording video, use VoicePrompter\'s built-in Record button or switch to Manual Speed.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Got it'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildContentionBanner() {
+    final bannerText = _contentionBanner ??
+        'System screen recording is active. Screen recording with the microphone turned on may interfere with speech recognition — use VoicePrompter\'s Record button or switch to Manual Speed.';
+
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1001,7 +1133,7 @@ class _StudioScreenState extends State<StudioScreen>
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              _contentionBanner!,
+              bannerText,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,
@@ -1027,6 +1159,7 @@ class _StudioScreenState extends State<StudioScreen>
             onPressed: () {
               setState(() {
                 _contentionBanner = null;
+                _bannerDismissedForCurrentCapture = true;
               });
             },
             icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white70),

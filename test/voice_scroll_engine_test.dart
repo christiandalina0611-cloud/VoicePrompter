@@ -137,6 +137,19 @@ void main() {
       expect(engine.currentIndex, 6);
     });
 
+    test('detects short-phrase recognizer reset after 1-2 words without stalling', () {
+      final engine = VoiceScrollEngine(
+        'Hello everyone today we test continuous tracking.',
+      );
+
+      engine.processRecognizedText('hello everyone');
+      expect(engine.currentIndex, 2);
+
+      // Recognizer silently resets after 2 words and emits a fresh 1-word phrase
+      engine.processRecognizedText('today');
+      expect(engine.currentIndex, 3);
+    });
+
     test('supports manual jumpToWord forward and backward', () {
       final engine = VoiceScrollEngine(
         'One two three four five six seven eight.',

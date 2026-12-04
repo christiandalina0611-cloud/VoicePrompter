@@ -1,11 +1,20 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import 'audio_session_service.dart';
+
 class SpeechService {
+  static const MethodChannel _iosSpeechChannel =
+      MethodChannel('com.voiceprompter/ios_speech');
+  static const EventChannel _iosSpeechEvents =
+      EventChannel('com.voiceprompter/ios_speech_events');
+
   final SpeechToText _speech = SpeechToText();
 
   bool _initialized = false;
@@ -15,25 +24,46 @@ class SpeechService {
   bool _receivedWordsInSession = false;
   bool _disposed = false;
   bool _isRecordingVideo = false;
+  bool _isIosListening = false;
+  bool _wasClientSilenced = false;
+
   int _sessionGeneration = 0;
   int _consecutiveErrors = 0;
-  final List<DateTime> _recentRecordingErrorTimes = <DateTime>[];
+  final List<DateTime> _recentErrorTimes = <DateTime>[];
   Timer? _restartTimer;
+  Timer? _postListenVerifyTimer;
   String? _localeId;
+
+  StreamSubscription<dynamic>? _iosEventSub;
+  StreamSubscription<Map<String, dynamic>>? _androidAudioSub;
 
   void Function(String recognizedWords, bool isFinal)? onWords;
   VoidCallback? onSessionRestarted;
   void Function(bool isListening)? onListeningChanged;
-  void Function(String reason)? onAudioContention;
+  void Function(String reason, {bool isScreenCaptured})? onAudioContention;
+  void Function(bool isCaptured)? onScreenCaptureChanged;
 
-  bool get isListening => _speech.isListening;
+  bool get _useNativeIosEngine => !kIsWeb && Platform.isIOS;
+
+  bool get isListening =>
+      _useNativeIosEngine ? _isIosListening : _speech.isListening;
   bool get isInitialized => _initialized;
   bool get preferOnDevice => _preferOnDevice;
 
-  void setRecordingVideo(bool recording) {
+  Future<void> setRecordingVideo(bool recording) async {
     _isRecordingVideo = recording;
     if (!recording) {
-      _recentRecordingErrorTimes.clear();
+      _recentErrorTimes.clear();
+    }
+    if (_useNativeIosEngine) {
+      try {
+        await _iosSpeechChannel.invokeMethod<bool>(
+          'setRecordingVideo',
+          <String, dynamic>{'recording': recording},
+        );
+      } catch (_) {
+        // Ignore channel errors during setup/teardown.
+      }
     }
   }
 
@@ -44,6 +74,19 @@ class SpeechService {
     if (_initialized) {
       return true;
     }
+
+    if (_useNativeIosEngine) {
+      try {
+        _subscribeIosEvents();
+        final ok = await _iosSpeechChannel.invokeMethod<bool>('initialize');
+        _initialized = ok ?? false;
+        return _initialized;
+      } catch (_) {
+        _initialized = false;
+        return false;
+      }
+    }
+
     try {
       _initialized = await _speech.initialize(
         onStatus: _handleStatus,
@@ -66,6 +109,7 @@ class SpeechService {
     }
     _shouldKeepListening = true;
     _restartTimer?.cancel();
+    _postListenVerifyTimer?.cancel();
     _consecutiveErrors = 0;
 
     if (!_initialized) {
@@ -76,14 +120,46 @@ class SpeechService {
       }
     }
 
+    if (_useNativeIosEngine) {
+      _subscribeIosEvents();
+      try {
+        final ok = await _iosSpeechChannel.invokeMethod<bool>('startListening');
+        final started = ok ?? false;
+        _isIosListening = started;
+        onListeningChanged?.call(started);
+        return started;
+      } catch (_) {
+        onListeningChanged?.call(false);
+        return false;
+      }
+    }
+
+    _subscribeAndroidAudioEvents();
     return _startListenCycle();
   }
 
   Future<void> stopListening() async {
     _shouldKeepListening = false;
     _restartTimer?.cancel();
+    _postListenVerifyTimer?.cancel();
     _sessionGeneration++;
     _isRestarting = false;
+
+    if (_useNativeIosEngine) {
+      _isIosListening = false;
+      try {
+        await _iosSpeechChannel.invokeMethod<bool>('stopListening');
+      } catch (_) {
+        // Ignore cleanup errors.
+      }
+      onListeningChanged?.call(false);
+      return;
+    }
+
+    await _androidAudioSub?.cancel();
+    _androidAudioSub = null;
+    _wasClientSilenced = false;
+
     try {
       if (_speech.isListening) {
         await _speech.stop();
@@ -98,7 +174,17 @@ class SpeechService {
     if (_disposed || !_shouldKeepListening) {
       return;
     }
+    if (_useNativeIosEngine) {
+      try {
+        await _iosSpeechChannel.invokeMethod<bool>('restartSession');
+      } catch (_) {
+        // Ignore errors.
+      }
+      return;
+    }
+
     _restartTimer?.cancel();
+    _postListenVerifyTimer?.cancel();
     _sessionGeneration++;
     try {
       if (_speech.isListening) {
@@ -108,6 +194,102 @@ class SpeechService {
       // Proceed with restart.
     }
     await _startListenCycle();
+  }
+
+  Future<void> ensureActiveAfterRecordingChange() async {
+    if (_disposed || !_shouldKeepListening) {
+      return;
+    }
+    if (_useNativeIosEngine) {
+      try {
+        await _iosSpeechChannel.invokeMethod<bool>('ensureRunning');
+      } catch (_) {
+        // Ignore errors.
+      }
+      return;
+    }
+
+    if (!_speech.isListening) {
+      await startListening();
+    }
+  }
+
+  void _subscribeIosEvents() {
+    if (_iosEventSub != null) {
+      return;
+    }
+    _iosEventSub = _iosSpeechEvents.receiveBroadcastStream().listen(
+      (dynamic rawEvent) {
+        if (_disposed || rawEvent is! Map) {
+          return;
+        }
+        final event = Map<String, dynamic>.from(rawEvent);
+        final type = event['type'] as String? ?? '';
+
+        switch (type) {
+          case 'result':
+            if (!_shouldKeepListening) {
+              return;
+            }
+            final words = event['words'] as String? ?? '';
+            final isFinal = event['isFinal'] as bool? ?? false;
+            if (words.trim().isNotEmpty) {
+              _receivedWordsInSession = true;
+              _consecutiveErrors = 0;
+            }
+            onWords?.call(words, isFinal);
+          case 'sessionRestarted':
+            _receivedWordsInSession = false;
+            onSessionRestarted?.call();
+          case 'listeningChanged':
+            final listening = event['isListening'] as bool? ?? false;
+            _isIosListening = listening;
+            onListeningChanged?.call(listening);
+          case 'interrupted':
+            _isIosListening = false;
+            onListeningChanged?.call(false);
+          case 'recovered':
+            // Native manager automatically rolls over after interruption.
+            break;
+          case 'screenCaptureChanged':
+            final isCaptured = event['isCaptured'] as bool? ?? false;
+            onScreenCaptureChanged?.call(isCaptured);
+          case 'audioContention':
+            final reason = event['reason'] as String? ??
+                'Audio input is currently unavailable for voice tracking.';
+            final captured = event['isScreenCaptured'] as bool? ?? false;
+            onAudioContention?.call(reason, isScreenCaptured: captured);
+        }
+      },
+      onError: (Object _) {},
+    );
+  }
+
+  void _subscribeAndroidAudioEvents() {
+    if (_androidAudioSub != null || kIsWeb || !Platform.isAndroid) {
+      return;
+    }
+    _androidAudioSub = AudioSessionService.androidAudioEvents.listen(
+      (event) {
+        if (_disposed) {
+          return;
+        }
+        final silenced = event['clientSilenced'] as bool? ?? false;
+        if (silenced && !_wasClientSilenced) {
+          _wasClientSilenced = true;
+          onAudioContention?.call(
+            'Screen recording or another app with microphone access may interfere with speech recognition. Use VoicePrompter\'s built-in Record button or switch to Manual Speed.',
+            isScreenCaptured: true,
+          );
+        } else if (!silenced && _wasClientSilenced) {
+          _wasClientSilenced = false;
+          if (_shouldKeepListening) {
+            restartSession();
+          }
+        }
+      },
+      onError: (Object _) {},
+    );
   }
 
   Future<bool> _startListenCycle() async {
@@ -140,6 +322,18 @@ class SpeechService {
         return false;
       }
       onListeningChanged?.call(_speech.isListening || _shouldKeepListening);
+
+      _postListenVerifyTimer?.cancel();
+      _postListenVerifyTimer = Timer(const Duration(milliseconds: 600), () {
+        if (_disposed ||
+            !_shouldKeepListening ||
+            generation != _sessionGeneration) {
+          return;
+        }
+        if (!_speech.isListening && !_isRestarting) {
+          _scheduleRestart(delay: const Duration(milliseconds: 250));
+        }
+      });
       return true;
     } catch (error) {
       if (_preferOnDevice) {
@@ -171,6 +365,7 @@ class SpeechService {
     }
     final normalized = status.toLowerCase();
     if (normalized == 'listening') {
+      _postListenVerifyTimer?.cancel();
       onListeningChanged?.call(true);
       return;
     }
@@ -220,6 +415,7 @@ class SpeechService {
       onListeningChanged?.call(false);
       onAudioContention?.call(
         'Microphone or speech recognition permission is unavailable.',
+        isScreenCaptured: false,
       );
       return;
     }
@@ -232,31 +428,34 @@ class SpeechService {
   }
 
   void _recordContentionIfNeeded(String reason) {
-    if (!_isRecordingVideo) {
-      return;
-    }
-
     final lower = reason.toLowerCase();
     final isAudioContention = lower.contains('audio') ||
         lower.contains('busy') ||
         lower.contains('microphone') ||
+        lower.contains('listen_failed') ||
         lower.contains('client');
 
     if (isAudioContention) {
       onAudioContention?.call(
-        'This device may restrict simultaneous mic access during video recording.',
+        _isRecordingVideo
+            ? 'Microphone contention detected during video recording. Another app or screen recorder with mic on may also interfere with speech recognition.'
+            : 'Microphone is busy or silenced (for example, by system screen recording with mic on), which may interfere with speech recognition.',
+        isScreenCaptured: _wasClientSilenced,
       );
       return;
     }
 
     final now = DateTime.now();
-    _recentRecordingErrorTimes.add(now);
-    _recentRecordingErrorTimes.removeWhere(
+    _recentErrorTimes.add(now);
+    _recentErrorTimes.removeWhere(
       (t) => now.difference(t) > const Duration(seconds: 5),
     );
-    if (_recentRecordingErrorTimes.length >= 3 && !_receivedWordsInSession) {
+    if (_recentErrorTimes.length >= 3 && !_receivedWordsInSession) {
       onAudioContention?.call(
-        'Speech recognition is unavailable while recording on this device.',
+        _isRecordingVideo
+            ? 'Speech recognition is unavailable while recording on this device. You can switch to Manual Speed anytime.'
+            : 'Speech recognition is interrupted (system screen recording with microphone enabled may interfere). Retrying automatically or use Manual Speed.',
+        isScreenCaptured: _wasClientSilenced,
       );
     }
   }
@@ -290,6 +489,19 @@ class SpeechService {
     _disposed = true;
     _shouldKeepListening = false;
     _restartTimer?.cancel();
+    _postListenVerifyTimer?.cancel();
+    await _iosEventSub?.cancel();
+    await _androidAudioSub?.cancel();
+
+    if (_useNativeIosEngine) {
+      try {
+        await _iosSpeechChannel.invokeMethod<bool>('stopListening');
+      } catch (_) {
+        // Ignore cleanup errors.
+      }
+      return;
+    }
+
     try {
       await _speech.cancel();
     } catch (_) {

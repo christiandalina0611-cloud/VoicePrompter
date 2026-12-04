@@ -229,7 +229,7 @@ class VoiceScrollEngine {
     if (spokenWords.length < _consumedSpokenCount) {
       final isSessionReset = _lastTranscriptWords.isNotEmpty &&
           spokenWords.first != _lastTranscriptWords.first &&
-          _consumedSpokenCount > 2;
+          _consumedSpokenCount >= 1;
       if (isSessionReset) {
         _consumedSpokenCount = 0;
       } else {
