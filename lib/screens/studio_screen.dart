@@ -14,6 +14,7 @@ import '../services/permission_service.dart';
 import '../services/speech_service.dart';
 import '../services/storage_service.dart';
 import '../services/voice_scroll_engine.dart';
+import '../theme/app_theme.dart';
 import '../widgets/teleprompter_overlay.dart';
 
 class StudioScreen extends StatefulWidget {
@@ -589,7 +590,6 @@ class _StudioScreenState extends State<StudioScreen>
     }
 
     try {
-      await AudioSessionService.configureForSimultaneousCapture();
       await controller.startVideoRecording();
 
       await _speechService.setRecordingVideo(true);
@@ -610,11 +610,10 @@ class _StudioScreenState extends State<StudioScreen>
       }
 
       if (_settings.scrollMode == ScrollMode.voiceFollow) {
-        Future<void>.delayed(const Duration(milliseconds: 350), () async {
+        Future<void>.delayed(const Duration(milliseconds: 400), () async {
           if (!mounted || !_isRecording) {
             return;
           }
-          await AudioSessionService.configureForSimultaneousCapture();
           if (_settings.scrollMode == ScrollMode.voiceFollow) {
             await _speechService.ensureActiveAfterRecordingChange();
           }
@@ -838,25 +837,38 @@ class _StudioScreenState extends State<StudioScreen>
             if (_countdownSeconds != null) _buildCountdownOverlay(),
             if (_isSavingVideo)
               Container(
-                color: Colors.black54,
-                child: const Center(
-                  child: Card(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: 14),
-                          Text(
-                            'Saving video to gallery...',
-                            style: TextStyle(fontWeight: FontWeight.w600),
+                color: Colors.black.withValues(alpha: 0.56),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 26,
+                      vertical: 22,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: AppTheme.hairline),
+                    ),
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(
+                            color: AppTheme.accentPeach,
+                            strokeWidth: 2.8,
                           ),
-                        ],
-                      ),
+                        ),
+                        SizedBox(height: 14),
+                        Text(
+                          'Saving video to gallery...',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.inkPrimary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -870,27 +882,36 @@ class _StudioScreenState extends State<StudioScreen>
   Widget _buildCameraPreviewLayer() {
     if (_cameraError != null) {
       return Container(
-        color: const Color(0xFF0B0D12),
+        color: AppTheme.canvas,
         padding: const EdgeInsets.all(24),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.videocam_off_rounded,
-                size: 48,
-                color: Colors.white54,
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  color: AppTheme.surface,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppTheme.hairline),
+                ),
+                child: const Icon(
+                  Icons.videocam_off_rounded,
+                  size: 32,
+                  color: AppTheme.inkMuted,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Text(
                 _cameraError!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70),
+                style: const TextStyle(color: AppTheme.inkPrimary, height: 1.4),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               FilledButton.icon(
                 onPressed: _reconfigureCamera,
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Retry Camera'),
               ),
             ],
@@ -905,9 +926,16 @@ class _StudioScreenState extends State<StudioScreen>
         controller == null ||
         !controller.value.isInitialized) {
       return Container(
-        color: const Color(0xFF0B0D12),
+        color: AppTheme.canvas,
         child: const Center(
-          child: CircularProgressIndicator(),
+          child: SizedBox(
+            width: 30,
+            height: 30,
+            child: CircularProgressIndicator(
+              color: AppTheme.accentPeach,
+              strokeWidth: 2.8,
+            ),
+          ),
         ),
       );
     }
@@ -1040,36 +1068,53 @@ class _StudioScreenState extends State<StudioScreen>
   void _showStudioHelpSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF151923),
+      backgroundColor: AppTheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(color: AppTheme.hairline),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               const Text(
                 'Studio & Audio Tips',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.inkPrimary,
+                  letterSpacing: -0.2,
+                ),
               ),
               const SizedBox(height: 12),
               const Text(
                 '• Voice: Tracks your spoken words in real time and smoothly advances your script.\n'
                 '• Speed: Scrolls continuously at your chosen WPM.\n'
                 '• Drag: Scroll manually or tap any word to re-anchor.',
-                style: TextStyle(color: Colors.white70, height: 1.45),
+                style: TextStyle(color: AppTheme.inkMuted, height: 1.5),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF451A03).withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFF2A1E16),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                    color: AppTheme.accentPeach.withValues(alpha: 0.35),
                   ),
                 ),
                 child: const Row(
@@ -1077,7 +1122,7 @@ class _StudioScreenState extends State<StudioScreen>
                   children: [
                     Icon(
                       Icons.info_outline_rounded,
-                      color: Color(0xFFFBBF24),
+                      color: AppTheme.accentPeach,
                       size: 18,
                     ),
                     SizedBox(width: 10),
@@ -1085,19 +1130,19 @@ class _StudioScreenState extends State<StudioScreen>
                       child: Text(
                         'Note: System screen recording with the microphone turned on may interfere with live speech recognition on iOS and Android. For best voice tracking while recording video, use VoicePrompter\'s built-in Record button or switch to Manual Speed.',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppTheme.inkPrimary,
                           fontSize: 12.5,
-                          height: 1.4,
+                          height: 1.45,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
+                child: FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(),
                   child: const Text('Got it'),
                 ),
@@ -1117,17 +1162,17 @@ class _StudioScreenState extends State<StudioScreen>
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF451A03).withValues(alpha: 0.90),
-        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFF2A1E16).withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.55),
+          color: AppTheme.accentPeach.withValues(alpha: 0.45),
         ),
       ),
       child: Row(
         children: [
           const Icon(
             Icons.mic_off_rounded,
-            color: Color(0xFFFBBF24),
+            color: AppTheme.accentPeach,
             size: 18,
           ),
           const SizedBox(width: 8),
@@ -1135,9 +1180,9 @@ class _StudioScreenState extends State<StudioScreen>
             child: Text(
               bannerText,
               style: const TextStyle(
-                color: Colors.white,
+                color: AppTheme.inkPrimary,
                 fontSize: 12,
-                height: 1.3,
+                height: 1.35,
               ),
             ),
           ),
@@ -1145,13 +1190,14 @@ class _StudioScreenState extends State<StudioScreen>
           TextButton(
             onPressed: () => _setScrollMode(ScrollMode.manualSpeed),
             style: TextButton.styleFrom(
-              backgroundColor: const Color(0xFFF59E0B),
-              foregroundColor: Colors.black,
+              backgroundColor: AppTheme.accentPeach,
+              foregroundColor: AppTheme.accentOnPeach,
+              shape: const StadiumBorder(),
               visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             ),
             child: const Text(
-              'Manual Speed',
+              'Speed',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
@@ -1162,7 +1208,11 @@ class _StudioScreenState extends State<StudioScreen>
                 _bannerDismissedForCurrentCapture = true;
               });
             },
-            icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white70),
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: AppTheme.inkMuted,
+            ),
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -1171,146 +1221,195 @@ class _StudioScreenState extends State<StudioScreen>
   }
 
   Widget _buildAppearanceDrawer() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.format_size_rounded, size: 18, color: Colors.white70),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 68,
-                child: Text(
-                  'Size ${_settings.fontSize.round()}',
-                  style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+    final sliderTheme = SliderTheme.of(context).copyWith(
+      trackHeight: 3,
+      activeTrackColor: AppTheme.accentPeach,
+      inactiveTrackColor: Colors.white.withValues(alpha: 0.14),
+      thumbColor: AppTheme.accentPeach,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+      overlayColor: AppTheme.accentPeach.withValues(alpha: 0.18),
+    );
+
+    return SliderTheme(
+      data: sliderTheme,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        padding: const EdgeInsets.fromLTRB(16, 12, 14, 10),
+        decoration: BoxDecoration(
+          color: AppTheme.canvas.withValues(alpha: 0.86),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.format_size_rounded,
+                  size: 17,
+                  color: AppTheme.inkMuted,
                 ),
-              ),
-              Expanded(
-                child: Slider(
-                  value: _settings.fontSize,
-                  min: PrompterSettings.minFontSize,
-                  max: PrompterSettings.maxFontSize,
-                  divisions: 17,
-                  onChanged: (value) {
-                    _updateSettings(_settings.copyWith(fontSize: value));
-                  },
-                ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              const Icon(Icons.opacity_rounded, size: 18, color: Colors.white70),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 68,
-                child: Text(
-                  'BG ${(_settings.overlayOpacity * 100).round()}%',
-                  style: const TextStyle(fontSize: 12.5, color: Colors.white70),
-                ),
-              ),
-              Expanded(
-                child: Slider(
-                  value: _settings.overlayOpacity,
-                  min: PrompterSettings.minOverlayOpacity,
-                  max: PrompterSettings.maxOverlayOpacity,
-                  divisions: 18,
-                  onChanged: (value) {
-                    _updateSettings(_settings.copyWith(overlayOpacity: value));
-                  },
-                ),
-              ),
-            ],
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.flip_rounded, size: 18, color: Colors.white70),
-                  SizedBox(width: 8),
-                  Text(
-                    'Mirror Text (for beam-splitter glass)',
-                    style: TextStyle(fontSize: 12.5, color: Colors.white70),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 92,
+                  child: Text(
+                    'Size ${_settings.fontSize.round()}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.inkPrimary,
+                    ),
                   ),
-                ],
-              ),
-              Switch.adaptive(
-                value: _settings.mirrorText,
-                onChanged: (value) {
-                  _updateSettings(_settings.copyWith(mirrorText: value));
-                },
-              ),
-            ],
-          ),
-        ],
+                ),
+                Expanded(
+                  child: Slider(
+                    value: _settings.fontSize,
+                    min: PrompterSettings.minFontSize,
+                    max: PrompterSettings.maxFontSize,
+                    divisions: 17,
+                    onChanged: (value) {
+                      _updateSettings(_settings.copyWith(fontSize: value));
+                    },
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                const Icon(
+                  Icons.opacity_rounded,
+                  size: 17,
+                  color: AppTheme.inkMuted,
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 92,
+                  child: Text(
+                    'Backdrop ${(_settings.overlayOpacity * 100).round()}%',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.inkPrimary,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: _settings.overlayOpacity,
+                    min: PrompterSettings.minOverlayOpacity,
+                    max: PrompterSettings.maxOverlayOpacity,
+                    divisions: 18,
+                    onChanged: (value) {
+                      _updateSettings(
+                        _settings.copyWith(overlayOpacity: value),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.flip_rounded, size: 17, color: AppTheme.inkMuted),
+                    SizedBox(width: 8),
+                    Text(
+                      'Mirror text',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.inkPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                Switch.adaptive(
+                  value: _settings.mirrorText,
+                  onChanged: (value) {
+                    _updateSettings(_settings.copyWith(mirrorText: value));
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildBottomStudioDock() {
+    final totalWords = _engine.tokens.length;
+    final currentWord = _engine.currentIndex.clamp(0, totalWords);
+    final progress =
+        totalWords > 0 ? (currentWord / totalWords).clamp(0.0, 1.0) : 0.0;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+        color: AppTheme.canvas.withValues(alpha: 0.76),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildModeControlsBar(),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final mode in ScrollMode.values)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+            ),
+            child: Row(
+              children: [
+                for (final mode in ScrollMode.values)
+                  Expanded(
                     child: _ModeTabButton(
                       mode: mode,
                       selected: _settings.scrollMode == mode,
                       onTap: () => _setScrollMode(mode),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               SizedBox(
-                width: 96,
+                width: 100,
                 child: Row(
                   children: [
                     Container(
-                      width: 9,
-                      height: 9,
+                      width: 8.5,
+                      height: 8.5,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: _isRecording
-                            ? const Color(0xFFEF4444)
-                            : Colors.white38,
+                            ? AppTheme.recordCoral
+                            : AppTheme.accentMint,
                       ),
                     ),
                     const SizedBox(width: 7),
                     Text(
                       _isRecording ? _formatTimer(_recordingDuration) : 'READY',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: _isRecording ? 14 : 12,
+                        letterSpacing: _isRecording ? 0 : 0.8,
                         fontWeight: FontWeight.w700,
                         fontFeatures: const [FontFeature.tabularFigures()],
-                        color: _isRecording ? Colors.white : Colors.white70,
+                        color: _isRecording
+                            ? AppTheme.inkPrimary
+                            : AppTheme.inkMuted,
                       ),
                     ),
                   ],
@@ -1322,17 +1421,34 @@ class _StudioScreenState extends State<StudioScreen>
                 onPressed: _onRecordButtonPressed,
               ),
               SizedBox(
-                width: 96,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '${_engine.currentIndex.clamp(0, _engine.tokens.length)}/${_engine.tokens.length}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      color: Colors.white60,
+                width: 100,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$currentWord/$totalWords',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                        color: AppTheme.inkMuted,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 5),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: SizedBox(
+                        width: 64,
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 3.5,
+                          backgroundColor: Colors.white.withValues(alpha: 0.12),
+                          color: AppTheme.accentPeach,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1347,18 +1463,31 @@ class _StudioScreenState extends State<StudioScreen>
       case ScrollMode.voiceFollow:
         return Row(
           children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _isVoiceTrackingActive
+                    ? (_isListeningLive
+                        ? AppTheme.accentMint
+                        : AppTheme.accentPeach)
+                    : AppTheme.inkMuted.withValues(alpha: 0.45),
+              ),
+            ),
+            const SizedBox(width: 8),
             Icon(
               _isVoiceTrackingActive
                   ? (_isListeningLive
                       ? Icons.graphic_eq_rounded
                       : Icons.mic_rounded)
                   : Icons.mic_off_rounded,
-              size: 18,
+              size: 17,
               color: _isVoiceTrackingActive
-                  ? const Color(0xFF38BDF8)
-                  : Colors.white54,
+                  ? AppTheme.accentMint
+                  : AppTheme.inkMuted,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 7),
             Expanded(
               child: Text(
                 !_isVoiceTrackingActive
@@ -1370,68 +1499,125 @@ class _StudioScreenState extends State<StudioScreen>
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: _isVoiceTrackingActive ? Colors.white : Colors.white60,
+                  color: _isVoiceTrackingActive
+                      ? AppTheme.inkPrimary
+                      : AppTheme.inkMuted,
                 ),
               ),
             ),
-            TextButton(
-              onPressed: () {
-                if (_isVoiceTrackingActive) {
-                  _pauseVoiceTracking();
-                } else {
-                  _startVoiceTracking();
-                }
-              },
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+            const SizedBox(width: 8),
+            Material(
+              color: _isVoiceTrackingActive
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : AppTheme.accentPeach.withValues(alpha: 0.18),
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: _isVoiceTrackingActive
+                      ? Colors.white.withValues(alpha: 0.10)
+                      : AppTheme.accentPeach.withValues(alpha: 0.35),
+                ),
               ),
-              child: Text(_isVoiceTrackingActive ? 'Pause' : 'Listen'),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: () {
+                  if (_isVoiceTrackingActive) {
+                    _pauseVoiceTracking();
+                  } else {
+                    _startVoiceTracking();
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  child: Text(
+                    _isVoiceTrackingActive ? 'Pause' : 'Listen',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _isVoiceTrackingActive
+                          ? AppTheme.inkPrimary
+                          : AppTheme.accentPeach,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
         );
 
       case ScrollMode.manualSpeed:
+        final speedSliderTheme = SliderTheme.of(context).copyWith(
+          trackHeight: 3,
+          activeTrackColor: AppTheme.accentPeach,
+          inactiveTrackColor: Colors.white.withValues(alpha: 0.14),
+          thumbColor: AppTheme.accentPeach,
+          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+          overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
+          overlayColor: AppTheme.accentPeach.withValues(alpha: 0.18),
+        );
+
         return Row(
           children: [
-            SizedBox(
-              width: 66,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.accentPeach.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppTheme.accentPeach.withValues(alpha: 0.30),
+                ),
+              ),
               child: Text(
                 '${_settings.manualWpm.round()} WPM',
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF38BDF8),
+                  fontFeatures: [FontFeature.tabularFigures()],
+                  color: AppTheme.accentPeach,
                 ),
               ),
             ),
+            const SizedBox(width: 6),
             Expanded(
-              child: Slider(
-                value: _settings.manualWpm,
-                min: PrompterSettings.minManualWpm,
-                max: PrompterSettings.maxManualWpm,
-                divisions: 20,
-                onChanged: (value) {
-                  _updateSettings(_settings.copyWith(manualWpm: value));
-                },
+              child: SliderTheme(
+                data: speedSliderTheme,
+                child: Slider(
+                  value: _settings.manualWpm,
+                  min: PrompterSettings.minManualWpm,
+                  max: PrompterSettings.maxManualWpm,
+                  divisions: 20,
+                  onChanged: (value) {
+                    _updateSettings(_settings.copyWith(manualWpm: value));
+                  },
+                ),
               ),
             ),
-            IconButton(
-              onPressed: () {
-                if (_isManualScrolling) {
-                  _stopManualAutoScroll();
-                } else {
-                  _startManualAutoScroll();
-                }
-              },
-              icon: Icon(
-                _isManualScrolling
-                    ? Icons.pause_circle_filled_rounded
-                    : Icons.play_circle_filled_rounded,
-                color: const Color(0xFF38BDF8),
-                size: 30,
+            const SizedBox(width: 6),
+            Material(
+              color: AppTheme.accentPeach,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  if (_isManualScrolling) {
+                    _stopManualAutoScroll();
+                  } else {
+                    _startManualAutoScroll();
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(
+                    _isManualScrolling
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    color: AppTheme.accentOnPeach,
+                    size: 18,
+                  ),
+                ),
               ),
-              visualDensity: VisualDensity.compact,
             ),
           ],
         );
@@ -1439,12 +1625,16 @@ class _StudioScreenState extends State<StudioScreen>
       case ScrollMode.manualDrag:
         return const Row(
           children: [
-            Icon(Icons.touch_app_rounded, size: 18, color: Color(0xFF38BDF8)),
+            Icon(
+              Icons.pan_tool_alt_rounded,
+              size: 17,
+              color: AppTheme.accentLavender,
+            ),
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Drag the script freely or tap any word to anchor.',
-                style: TextStyle(fontSize: 12.5, color: Colors.white70),
+                'Drag freely or tap any word to anchor.',
+                style: TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
               ),
             ),
           ],
@@ -1456,32 +1646,47 @@ class _StudioScreenState extends State<StudioScreen>
     return GestureDetector(
       onTap: _cancelCountdown,
       child: Container(
-        color: Colors.black.withValues(alpha: 0.45),
+        color: AppTheme.canvas.withValues(alpha: 0.52),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                '$_countdownSeconds',
-                style: const TextStyle(
-                  fontSize: 96,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+              Container(
+                width: 136,
+                height: 136,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppTheme.surface.withValues(alpha: 0.88),
+                  border: Border.all(
+                    color: AppTheme.accentPeach.withValues(alpha: 0.50),
+                    width: 2,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '$_countdownSeconds',
+                  style: const TextStyle(
+                    fontSize: 72,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                    color: AppTheme.inkPrimary,
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
+                  horizontal: 16,
+                  vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.black54,
+                  color: AppTheme.surface.withValues(alpha: 0.90),
                   borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppTheme.hairline),
                 ),
                 child: const Text(
                   'Tap anywhere to cancel',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: AppTheme.inkMuted, fontSize: 13),
                 ),
               ),
             ],
@@ -1494,30 +1699,50 @@ class _StudioScreenState extends State<StudioScreen>
   Widget _buildPermissionsRequiredView() {
     final permanentlyDenied = _permissions?.permanentlyDenied ?? false;
     return Scaffold(
-      appBar: AppBar(title: const Text('Permissions Required')),
+      backgroundColor: AppTheme.canvas,
+      appBar: AppBar(
+        backgroundColor: AppTheme.canvas,
+        title: const Text('Permissions Required'),
+      ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(28),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.videocam_rounded,
-                  size: 56,
-                  color: Color(0xFF38BDF8),
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentPeach.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: AppTheme.accentPeach.withValues(alpha: 0.30),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.videocam_rounded,
+                    size: 38,
+                    color: AppTheme.accentPeach,
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 const Text(
                   'Camera & Microphone Access Needed',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.inkPrimary,
+                    letterSpacing: -0.3,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 const Text(
                   'VoicePrompter needs camera, microphone, speech recognition, and gallery permissions to record teleprompter videos and follow your voice.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70, height: 1.45),
+                  style: TextStyle(color: AppTheme.inkMuted, height: 1.5),
                 ),
                 const SizedBox(height: 24),
                 FilledButton.icon(
@@ -1528,6 +1753,7 @@ class _StudioScreenState extends State<StudioScreen>
                     permanentlyDenied
                         ? Icons.settings_rounded
                         : Icons.check_rounded,
+                    size: 18,
                   ),
                   label: Text(
                     permanentlyDenied
@@ -1538,6 +1764,9 @@ class _StudioScreenState extends State<StudioScreen>
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.inkMuted,
+                  ),
                   child: const Text('Back to Scripts'),
                 ),
               ],
@@ -1564,17 +1793,26 @@ class _GlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color foregroundColor;
+    if (highlighted) {
+      foregroundColor = AppTheme.accentOnPeach;
+    } else if (onPressed == null) {
+      foregroundColor = AppTheme.inkMuted.withValues(alpha: 0.45);
+    } else {
+      foregroundColor = AppTheme.inkPrimary;
+    }
+
     return Tooltip(
       message: tooltip,
       child: Material(
         color: highlighted
-            ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
-            : Colors.black.withValues(alpha: 0.55),
+            ? AppTheme.accentPeach
+            : AppTheme.canvas.withValues(alpha: 0.72),
         shape: CircleBorder(
           side: BorderSide(
             color: highlighted
-                ? const Color(0xFF38BDF8)
-                : Colors.white.withValues(alpha: 0.16),
+                ? AppTheme.accentPeach
+                : Colors.white.withValues(alpha: 0.12),
           ),
         ),
         child: InkWell(
@@ -1584,8 +1822,8 @@ class _GlassIconButton extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             child: Icon(
               icon,
-              size: 20,
-              color: onPressed == null ? Colors.white38 : Colors.white,
+              size: 19,
+              color: foregroundColor,
             ),
           ),
         ),
@@ -1611,29 +1849,38 @@ class _GlassPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color foregroundColor;
+    if (highlighted) {
+      foregroundColor = AppTheme.accentOnPeach;
+    } else if (enabled) {
+      foregroundColor = AppTheme.inkPrimary;
+    } else {
+      foregroundColor = AppTheme.inkMuted.withValues(alpha: 0.45);
+    }
+
     return Material(
       color: highlighted
-          ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
-          : Colors.black.withValues(alpha: 0.55),
+          ? AppTheme.accentPeach
+          : AppTheme.canvas.withValues(alpha: 0.72),
       shape: StadiumBorder(
         side: BorderSide(
           color: highlighted
-              ? const Color(0xFF38BDF8)
-              : Colors.white.withValues(alpha: 0.16),
+              ? AppTheme.accentPeach
+              : Colors.white.withValues(alpha: 0.12),
         ),
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: enabled ? onPressed : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 icon,
-                size: 16,
-                color: enabled ? Colors.white : Colors.white38,
+                size: 15,
+                color: foregroundColor,
               ),
               const SizedBox(width: 5),
               Text(
@@ -1641,7 +1888,7 @@ class _GlassPillButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: enabled ? Colors.white : Colors.white38,
+                  color: foregroundColor,
                 ),
               ),
             ],
@@ -1676,42 +1923,43 @@ class _ModeTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected
-          ? const Color(0xFF38BDF8).withValues(alpha: 0.24)
-          : Colors.white.withValues(alpha: 0.06),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected
-                  ? const Color(0xFF38BDF8)
-                  : Colors.white.withValues(alpha: 0.08),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                _icon,
-                size: 16,
-                color: selected ? const Color(0xFF38BDF8) : Colors.white70,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                mode.label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : Colors.white70,
+    final foregroundColor =
+        selected ? AppTheme.accentOnPeach : AppTheme.inkMuted;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: selected ? AppTheme.accentPeach : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _icon,
+                  size: 16,
+                  color: foregroundColor,
                 ),
-              ),
-            ],
+                const SizedBox(width: 6),
+                Text(
+                  mode.label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: foregroundColor,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1739,18 +1987,23 @@ class _RecordShutterButton extends StatelessWidget {
         height: 68,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3.5),
-          color: Colors.black.withValues(alpha: 0.25),
+          border: Border.all(
+            color:
+                isCountdownActive ? AppTheme.accentPeach : AppTheme.inkPrimary,
+            width: 3,
+          ),
+          color: AppTheme.canvas.withValues(alpha: 0.40),
         ),
         child: Center(
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            width: isRecording ? 26 : 52,
-            height: isRecording ? 26 : 52,
+            curve: Curves.easeOutCubic,
+            width: isRecording ? 24 : 52,
+            height: isRecording ? 24 : 52,
             decoration: BoxDecoration(
               color: isCountdownActive
-                  ? const Color(0xFFF59E0B)
-                  : const Color(0xFFEF4444),
+                  ? AppTheme.accentPeach
+                  : AppTheme.recordCoral,
               borderRadius: BorderRadius.circular(isRecording ? 7 : 26),
             ),
           ),

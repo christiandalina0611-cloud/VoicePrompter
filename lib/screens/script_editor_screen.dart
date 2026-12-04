@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/script_model.dart';
+import '../theme/app_theme.dart';
 
 class ScriptEditorResult {
   final ScriptModel script;
@@ -162,49 +163,126 @@ class _ScriptEditorScreenState extends State<ScriptEditorScreen> {
   Widget build(BuildContext context) {
     final preview = _buildPreviewModel();
     final isEditing = widget.existingScript != null;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEditing ? 'Edit Script' : 'New Script'),
-        actions: [
-          TextButton.icon(
-            onPressed: _pasteFromClipboard,
-            icon: const Icon(Icons.content_paste_rounded, size: 18),
-            label: const Text('Paste'),
+        leadingWidth: 58,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 14),
+          child: Center(
+            child: Material(
+              color: AppTheme.surfaceElevated,
+              shape: const CircleBorder(
+                side: BorderSide(color: AppTheme.hairline),
+              ),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => Navigator.of(context).pop(),
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 16,
+                    color: AppTheme.inkPrimary,
+                  ),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 4),
+        ),
+        title: Text(
+          isEditing ? 'Edit Script' : 'New Script',
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
+          ),
+        ),
+        actions: [
+          Material(
+            color: AppTheme.surfaceElevated,
+            shape: const StadiumBorder(
+              side: BorderSide(color: AppTheme.hairline),
+            ),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: _pasteFromClipboard,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.content_paste_rounded,
+                      size: 14,
+                      color: AppTheme.accentPeach,
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'Paste',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.inkPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           FilledButton(
             onPressed: () => _submit(openStudio: false),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              minimumSize: const Size(0, 34),
+            ),
             child: const Text('Save'),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                border: Border(
-                  bottom: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.08),
-                  ),
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 6, 22, 6),
               child: Row(
                 children: [
-                  _MetadataPill(
-                    icon: Icons.notes_rounded,
-                    label: '${preview.wordCount} words',
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.accentMint,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                  const SizedBox(width: 10),
-                  _MetadataPill(
-                    icon: Icons.schedule_rounded,
-                    label: preview.formattedReadTime,
+                  const SizedBox(width: 8),
+                  Text(
+                    '${preview.wordCount} words',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.inkMuted,
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '·',
+                      style: TextStyle(
+                        color: AppTheme.inkMuted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    preview.formattedReadTime,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppTheme.inkMuted,
+                    ),
                   ),
                   const Spacer(),
                   if (_contentController.text.isNotEmpty)
@@ -214,7 +292,7 @@ class _ScriptEditorScreenState extends State<ScriptEditorScreen> {
                       },
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
-                        foregroundColor: Colors.white70,
+                        foregroundColor: AppTheme.inkMuted,
                       ),
                       child: const Text('Clear'),
                     ),
@@ -222,19 +300,21 @@ class _ScriptEditorScreenState extends State<ScriptEditorScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              padding: const EdgeInsets.fromLTRB(22, 10, 22, 4),
               child: TextField(
                 controller: _titleController,
                 textInputAction: TextInputAction.next,
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: 23,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: AppTheme.inkPrimary,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Script title (optional)',
+                  hintText: 'Title your script...',
                   hintStyle: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.4),
-                    fontWeight: FontWeight.w500,
+                    color: AppTheme.inkMuted.withValues(alpha: 0.45),
+                    fontWeight: FontWeight.w600,
                   ),
                   border: InputBorder.none,
                 ),
@@ -242,28 +322,29 @@ class _ScriptEditorScreenState extends State<ScriptEditorScreen> {
             ),
             Divider(
               height: 1,
-              indent: 16,
-              endIndent: 16,
-              color: Colors.white.withValues(alpha: 0.08),
+              indent: 22,
+              endIndent: 22,
+              color: Colors.white.withValues(alpha: 0.06),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: const EdgeInsets.fromLTRB(22, 10, 22, 14),
                 child: TextField(
                   controller: _contentController,
                   maxLines: null,
                   expands: true,
                   textAlignVertical: TextAlignVertical.top,
                   style: const TextStyle(
-                    fontSize: 16,
-                    height: 1.55,
+                    fontSize: 16.5,
+                    height: 1.65,
+                    color: AppTheme.inkPrimary,
                   ),
                   decoration: InputDecoration(
                     hintText:
-                        'Write or paste your teleprompter script here...\n\nTip: Separate paragraphs with blank lines for natural visual pacing.',
+                        'Write or paste your lines here...\n\nTip: Blank lines create cozy breathing pauses on the teleprompter.',
                     hintStyle: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.35),
-                      height: 1.5,
+                      color: AppTheme.inkMuted.withValues(alpha: 0.40),
+                      height: 1.55,
                     ),
                     border: InputBorder.none,
                   ),
@@ -271,57 +352,33 @@ class _ScriptEditorScreenState extends State<ScriptEditorScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               child: SizedBox(
                 width: double.infinity,
-                child: FilledButton.tonalIcon(
+                child: OutlinedButton.icon(
                   onPressed: () => _submit(openStudio: true),
-                  icon: const Icon(Icons.videocam_rounded),
-                  label: const Text('Save & Open Studio'),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  icon: const Icon(
+                    Icons.fiber_manual_record_rounded,
+                    size: 14,
+                    color: AppTheme.accentPeach,
+                  ),
+                  label: const Text(
+                    'Save & Open Studio',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.inkPrimary,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppTheme.surfaceElevated,
+                    side: const BorderSide(color: AppTheme.hairline),
+                    padding: const EdgeInsets.symmetric(vertical: 15),
                   ),
                 ),
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _MetadataPill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _MetadataPill({
-    required this.icon,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: const Color(0xFF38BDF8)),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: Colors.white70,
-            ),
-          ),
-        ],
       ),
     );
   }

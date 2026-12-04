@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/smooth_scroll_damper.dart';
 import '../services/voice_scroll_engine.dart';
+import '../theme/app_theme.dart';
 
 class TeleprompterOverlay extends StatefulWidget {
   final List<ScriptToken> tokens;
@@ -378,10 +379,10 @@ class TeleprompterOverlayState extends State<TeleprompterOverlay>
         height: widget.height,
         margin: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: widget.overlayOpacity),
-          borderRadius: BorderRadius.circular(18),
+          color: AppTheme.canvas.withValues(alpha: widget.overlayOpacity),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.14),
+            color: Colors.white.withValues(alpha: 0.12),
             width: 1,
           ),
         ),
@@ -405,11 +406,10 @@ class TeleprompterOverlayState extends State<TeleprompterOverlay>
                   child: IgnorePointer(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFF38BDF8).withValues(alpha: 0.10),
+                        color: AppTheme.accentPeach.withValues(alpha: 0.09),
                         border: Border.symmetric(
                           horizontal: BorderSide(
-                            color:
-                                const Color(0xFF38BDF8).withValues(alpha: 0.30),
+                            color: AppTheme.accentPeach.withValues(alpha: 0.28),
                             width: 1,
                           ),
                         ),
@@ -418,22 +418,22 @@ class TeleprompterOverlayState extends State<TeleprompterOverlay>
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Container(
-                            width: 4,
-                            height: _guideHeight * 0.65,
+                            width: 3.5,
+                            height: _guideHeight * 0.56,
                             decoration: const BoxDecoration(
-                              color: Color(0xFF38BDF8),
+                              color: AppTheme.accentPeach,
                               borderRadius: BorderRadius.horizontal(
-                                right: Radius.circular(4),
+                                right: Radius.circular(3.5),
                               ),
                             ),
                           ),
                           Container(
-                            width: 4,
-                            height: _guideHeight * 0.65,
+                            width: 3.5,
+                            height: _guideHeight * 0.56,
                             decoration: const BoxDecoration(
-                              color: Color(0xFF38BDF8),
+                              color: AppTheme.accentPeach,
                               borderRadius: BorderRadius.horizontal(
-                                left: Radius.circular(4),
+                                left: Radius.circular(3.5),
                               ),
                             ),
                           ),
@@ -469,11 +469,11 @@ class TeleprompterOverlayState extends State<TeleprompterOverlay>
                         ? Matrix4.diagonal3Values(-1.0, 1.0, 1.0)
                         : Matrix4.identity(),
                     child: widget.tokens.isEmpty
-                        ? Center(
+                        ? const Center(
                             child: Text(
                               'This script is empty.',
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.7),
+                                color: AppTheme.inkMuted,
                                 fontSize: 18,
                               ),
                             ),
@@ -507,6 +507,52 @@ class TeleprompterOverlayState extends State<TeleprompterOverlay>
                           ),
                   ),
                 ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 18,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            AppTheme.canvas.withValues(
+                              alpha:
+                                  (widget.overlayOpacity * 0.85).clamp(0.0, 0.75),
+                            ),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: 18,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [
+                            AppTheme.canvas.withValues(
+                              alpha:
+                                  (widget.overlayOpacity * 0.85).clamp(0.0, 0.75),
+                            ),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             );
           },
@@ -523,13 +569,13 @@ class TeleprompterOverlayState extends State<TeleprompterOverlay>
     final Color backgroundColor;
 
     if (isActive) {
-      textColor = Colors.white;
-      backgroundColor = const Color(0xFF38BDF8).withValues(alpha: 0.34);
+      textColor = const Color(0xFFFFFDF9);
+      backgroundColor = AppTheme.accentPeach.withValues(alpha: 0.30);
     } else if (isSpoken) {
-      textColor = Colors.white.withValues(alpha: 0.36);
+      textColor = AppTheme.inkPrimary.withValues(alpha: 0.36);
       backgroundColor = Colors.transparent;
     } else {
-      textColor = Colors.white.withValues(alpha: 0.96);
+      textColor = const Color(0xFFFFFDF9).withValues(alpha: 0.96);
       backgroundColor = Colors.transparent;
     }
 
@@ -543,7 +589,7 @@ class TeleprompterOverlayState extends State<TeleprompterOverlay>
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           token.displayText,
